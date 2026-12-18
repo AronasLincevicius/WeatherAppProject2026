@@ -1,6 +1,7 @@
 ﻿
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Text.Json;
 using WeatherAppProject.Models;
 using WeatherAppProject.Services;
 
@@ -12,6 +13,8 @@ public partial class MainPage : ContentPage
     //creating instances of objects
     private readonly WeatherService _weatherService;
     private readonly HourlyForecastService _hourlyForecastService = new HourlyForecastService();
+    private SettingsModel _settings = new SettingsModel();
+    private bool _useFahrenheit = false;
 
     // observableCollection allows me to dynamically add or remove hourly forecast
     // objects and automatically notify the ui without manually mapping each
@@ -28,6 +31,110 @@ public partial class MainPage : ContentPage
 
         BindingContext = this;
     }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+
+        await LoadSettingsAsync();
+    }
+
+
+    private async Task LoadSettingsAsync()
+    {
+        // Get the path to settings.json
+        string filePath = Path.Combine(FileSystem.AppDataDirectory, "settings.json");
+
+        try
+        {
+            // Check whether the settings file exists
+            if (File.Exists(filePath))
+            {
+                // Read the JSON data from the file
+                string json = await File.ReadAllTextAsync(filePath);
+
+                // Convert the JSON data back into a SettingsModel
+                SettingsModel? savedSettings = JsonSerializer.Deserialize<SettingsModel>(json);
+
+                // Check whether the settings were successfully loaded
+                if (savedSettings != null)
+                {
+                    // Update the settings model with the saved values
+                    _settings = savedSettings;
+                }
+            }
+            else
+            {
+                // Create a settings file if one does not exist
+                await SaveSettingsAsync();
+            }
+
+            // Apply the saved background colours
+            ChangeBackground(_settings.BackgroundStartColor, _settings.BackgroundEndColor);
+
+            // Apply the saved preferred location to the county picker
+            CountyPicker.SelectedItem = _settings.PreferredLocation;
+
+            // Load the weather for the preferred location
+            CountyEnteredReceived(CountyPicker, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            // Output any errors to the debug console
+            Debug.WriteLine($"Error loading settings: {ex.Message}");
+        }
+    }
+
+    private async Task SaveSettingsAsync()
+    {
+        // Get the path to settings.json
+        string filePath = Path.Combine(FileSystem.AppDataDirectory, "settings.json");
+
+        // Convert the settings model into JSON text
+        string json = JsonSerializer.Serialize(_settings, new JsonSerializerOptions
+        {
+            WriteIndented = true
+        });
+
+        // Write the JSON data to the settings file
+        await File.WriteAllTextAsync(filePath, json);
+    }
+
+    public async void ChangeTemperatureUnit(bool useFehrenheit)
+    {
+        _settings.UseFahrenheit = useFehrenheit;
+
+        _useFahrenheit = useFehrenheit;
+    }
+
+    public void ChangePreferredLocation(String preferredLocation)
+    {
+        _settings.PreferredLocation = preferredLocation;
+
+        DisplayAlertAsync("Settings Updated", "Your preferred location will be saved when you open the application back up", "OK");
+    }
+
+    //event handler for settings page
+    private async void OpenSettingsPage(object sender, EventArgs e)
+    {
+        await Navigation.PushAsync(new SettingsPage(this));
+    }
+
+
+    public void ChangeBackground(string startColor, string endColor)
+    {
+        // Update the settings model
+        _settings.BackgroundStartColor = startColor;
+        _settings.BackgroundEndColor = endColor;
+
+        // Get the existing background gradient from the XAML
+        var gradient = (LinearGradientBrush)Background;
+
+        // Change the starting and ending gradient colours
+        gradient.GradientStops[0].Color = Color.FromArgb(startColor);
+        gradient.GradientStops[1].Color = Color.FromArgb(endColor);
+    }
+
 
     //event handler for button
     private async void CountyEnteredReceived(object sender, EventArgs e)
@@ -110,10 +217,21 @@ public partial class MainPage : ContentPage
         double windSpeed = weather.Current.WindSpeed;
         double uvIndex = weather.Current.UvIndex;
 
-        // Update current weather labels
-        temperatureLbl.Text = temperature.ToString();
+        // update labels and check if it should be displaced at fehrenheit or celsius
+        if (_settings.UseFahrenheit)
+        {
+            // convert Celsius to Fahrenheit
+            double fahrenheit = (temperature * 1.8) + 32;
+
+            temperatureLbl.Text = $"{fahrenheit:F1}°F";
+        }
+        else
+        {
+            // display original Celsius temperature
+            temperatureLbl.Text = $"{temperature:F1}°C";
+        }
+
         locationLbl.Text = county;
 
-        Debug.WriteLine("Hourly forecast and current weather updated");
     }
 }

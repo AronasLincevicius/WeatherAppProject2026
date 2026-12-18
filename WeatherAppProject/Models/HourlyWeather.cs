@@ -4,6 +4,8 @@ namespace WeatherAppProject.Models;
 
 public class HourlyWeather
 {
+    //template for receiving api data and creating lists for them
+
     [JsonPropertyName("time")]
     public List<string>? Time { get; set; }
 

@@ -2,7 +2,7 @@
 
 public class HourlyWeatherForecast
 {
-    //
+    //preparing data for the ui so it is usable
     public string Time { get; set; } = "";
 
     public string Icon { get; set; } = "";

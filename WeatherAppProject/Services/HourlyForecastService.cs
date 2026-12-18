@@ -9,9 +9,10 @@ public class HourlyForecastService
         //creating a list to store the hourly forecast received by the api
         var forecast = new List<HourlyWeatherForecast>();
 
-
+        //making local reference to hourly heading of weatherdata.cs
         var hourly = weather.Hourly;
 
+        //if hourly property is null evaluates to null else itll access the time property
         if (hourly?.Time == null ||
             hourly.Temperature == null ||
             hourly.WeatherCode == null ||
@@ -20,6 +21,7 @@ public class HourlyForecastService
             return forecast;
         }
 
+        //making an int array called count and storing all the data captured for that hour in the array 
         int count = new[]
         {
             hourly.Time.Count,
@@ -28,15 +30,18 @@ public class HourlyForecastService
             hourly.PrecipitationProbability.Count
         }.Min();
 
+        //makes a variable of the current local time and sets minutes and seconds to zero
         DateTime currentHour = DateTime.Now.Date.AddHours(DateTime.Now.Hour);
 
-        int startIndex = hourly.Time.FindIndex(
-            time => DateTime.Parse(time) >= currentHour
-        );
+        //finding the index of the first hourly forecast entry that is equal to or ;ater
+        //than the current hour and stores it in startIndex
+        int startIndex = hourly.Time.FindIndex(time => DateTime.Parse(time) >= currentHour);
 
         if (startIndex == -1)
             return forecast;
 
+        //loops through the hourly weather data starting from the current hour,
+        //creating a forecast object for each hour and adding it to the forecast list
         for (int i = startIndex; i < Math.Min(startIndex + 24, count); i++)
         {
             DateTime time = DateTime.Parse(hourly.Time[i]);
@@ -53,6 +58,7 @@ public class HourlyForecastService
         return forecast;
     }
     //returns an emoji for whatever wmo code reveived by the api
+    //to be displayed in the 24 hour forecast 
     private string GetWeatherIcon(int code)
     {
         return code switch
